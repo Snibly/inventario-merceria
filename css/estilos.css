@@ -16,6 +16,7 @@
 
 body {
     margin: 0;
+    padding-bottom: 110px;   /* hueco para la barra de abajo */
     font-family: Arial, Helvetica, sans-serif;
     font-size: 18px;
     background: #f2f2f2;
@@ -403,6 +404,240 @@ select {
 }
 
 
+/* ---------- Tamaño de letra ----------
+   "zoom" agranda TODO (letras, botones y huecos) en la misma
+   proporción, así nada se descoloca. Cambia los números para
+   ajustar cada tamaño.                                        */
+
+body.letra-grande {
+    zoom: 1.15;
+}
+
+body.letra-muy-grande {
+    zoom: 1.3;
+}
+
+/* Los botones del ajuste enseñan cómo se verá cada tamaño */
+.tamano-ejemplo-grande {
+    font-size: 20px;
+}
+
+.tamano-ejemplo-muy-grande {
+    font-size: 23px;
+}
+
+
+/* ---------- Importar catálogo ---------- */
+
+.resumen-importar {
+    display: none;
+    margin-top: 6px;
+    padding: 14px;
+    background: #f7f9fb;
+    border: 1px solid #dde4ea;
+    border-radius: 10px;
+}
+
+.resumen-importar p {
+    margin: 0 0 8px 0;
+}
+
+.lista-importar {
+    margin: 0 0 12px 0;
+    font-size: 18px;
+}
+
+.errores-importar {
+    margin-top: 12px;
+    padding: 10px;
+    font-size: 16px;
+    color: #8a1c1c;
+    background: #fdecea;
+    border-radius: 8px;
+}
+
+.importacion-hecha {
+    font-size: 19px;
+    font-weight: bold;
+    color: #2e7d32;
+}
+
+
+/* ---------- Recontar y notas ---------- */
+
+/* "⚠ 3 por recontar" en tarjetas y panel */
+.marca-recontar {
+    display: inline-block;
+    padding: 4px 10px;
+    font-size: 15px;
+    font-weight: bold;
+    color: #ffffff;
+    background: #e65100;
+    border-radius: 12px;
+}
+
+/* Fila de un artículo marcado para recontar */
+.fila-articulo.por-recontar {
+    border-left: 8px solid #e65100;
+}
+
+.aviso-recontar {
+    display: block;
+    font-size: 16px;
+    font-weight: bold;
+    color: #e65100;
+}
+
+.nota-articulo {
+    display: block;
+    font-size: 16px;
+    font-style: italic;
+    color: #5d4000;
+}
+
+/* Botón "Nota" de cada fila: discreto para no estorbar al contar */
+.boton-nota {
+    min-height: 48px;
+    padding: 0 12px;
+    font-size: 15px;
+    color: #555555;
+    background: #ffffff;
+    border: 1px solid #bbbbbb;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.etiqueta-nota {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 18px;
+    text-align: left;
+}
+
+.etiqueta-nota textarea {
+    padding: 10px;
+    font-family: inherit;
+    font-size: 20px;
+    border: 1px solid #aaaaaa;
+    border-radius: 8px;
+}
+
+.boton.boton-grande {
+    flex: 1;
+    min-height: 70px;
+    font-size: 20px;
+}
+
+
+/* ---------- Panel de progreso ---------- */
+
+.panel-total {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding: 20px;
+    text-align: center;
+    background: #ffffff;
+    border-radius: 12px;
+}
+
+.panel-total-numero {
+    font-size: 56px;
+    font-weight: bold;
+    color: #2f5d8a;
+}
+
+.panel-total-texto {
+    font-size: 20px;
+}
+
+.panel-familia {
+    margin-bottom: 20px;
+    padding: 16px;
+    background: #ffffff;
+    border-radius: 12px;
+}
+
+.panel-familia-titulo {
+    margin: 0 0 10px 0;
+    font-size: 24px;
+}
+
+.panel-familia-titulo small {
+    color: #2f5d8a;
+}
+
+.panel-tipo {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr auto;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 8px;
+    font-size: 18px;
+    text-align: left;
+    background: #f7f9fb;
+    border: 1px solid #dde4ea;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.panel-tipo-nombre {
+    font-size: 20px;
+    font-weight: bold;
+}
+
+
+/* ---------- Revisar diferencias ---------- */
+
+.fila-diferencia {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #eeeeee;
+}
+
+.diferencia-texto {
+    flex: 1;
+}
+
+.diferencia-articulo {
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.diferencia-numeros {
+    font-size: 17px;
+    color: #444444;
+}
+
+
+/* Barra fija abajo con Atrás e Inicio */
+.barra-inferior {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #ffffff;
+    border-top: 2px solid #d0d0d0;
+    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.boton.boton-barra {
+    flex: 1;
+    min-height: 72px;
+    font-size: 24px;
+    font-weight: bold;
+}
+
 /* Circulito con el color al lado del nombre */
 .muestra-color {
     flex-shrink: 0;
@@ -417,6 +652,41 @@ select {
     background: transparent;
     border-style: dashed;
     border-color: #bbbbbb;
+}
+
+.referencia {
+    display: block;
+    font-size: 16px;
+    color: #555555;
+}
+
+/* Códigos de color de una familia */
+.bloque-codigos {
+    margin-top: 24px;
+}
+
+.fila-codigo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid #eeeeee;
+}
+
+.texto-codigo {
+    flex: 1;
+    font-size: 20px;
+}
+
+.fila-formulario {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.fila-formulario input {
+    flex: 1;
+    min-width: 160px;
 }
 
 /* Fila con el resumen y el botón Deshacer */
@@ -617,11 +887,17 @@ select {
 @media print {
     .cabecera,
     .migas,
-    .contenido {
+    .contenido,
+    .aviso-encargado,
+    .barra-inferior {
         display: none !important;
     }
 
-    body {
+    body,
+    body.letra-grande,
+    body.letra-muy-grande {
+        zoom: 1;
+        padding-bottom: 0;
         background: #ffffff;
         font-size: 12pt;
     }
