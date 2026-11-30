@@ -101,8 +101,8 @@ INVENTARIO MERCERÍA - INSTRUCCIONES
     (y alfabéticamente si no tienen número). Da igual en qué orden se creen.
   - Si una familia apunta los colores con códigos (701, 501...), entra en esa
     familia en modo encargado y rellena "Códigos de color de esta familia"
-    (ej.: 701 = Negro). Al contar se verá "Negro" con su muestra y "Ref. 701"
-    debajo. En las hojas impresas y en Excel sale "701 · Negro".
+    (ej.: 701 = Negro). Al contar se verá "701" en grande, con su muestra
+    de color, y "Negro" debajo como aclaración. En las hojas impresas y en Excel sale "701 · Negro".
   - Cada familia tiene sus propios códigos (el 501 de cremalleras puede ser
     distinto del 501 de cintas).
 
@@ -167,13 +167,17 @@ INVENTARIO MERCERÍA - INSTRUCCIONES
 
 12. ACTUALIZAR EN GITHUB ESTA VERSIÓN
 -------------------------------------
-  Sube a GitHub (Add file > Upload files) todos estos archivos:
-    index.html, css/estilos.css, js/app.js, js/datos.js,
-    js/importar.js (nuevo), sin-conexion.js, LEEME.txt
-  (si no subiste la versión anterior, sube también js/ayudas.js,
-   js/plantillas.js y js/revision.js)
-  La versión en sin-conexion.js ya está subida a inventario-v9.
+  Lo más seguro es subir TODOS los archivos de la carpeta (Add file >
+  Upload files y arrastrar todo el contenido). Los que ya existen se
+  sustituyen. Si falta alguno (por ejemplo css/estilos.css), la app puede
+  verse mal: textos pegados, botones que no salen...
+  La versión en sin-conexion.js ya está subida a inventario-v11.
+  Después, en la tablet, cierra la app y ábrela dos veces.
   Los datos que ya tengáis en la tablet se conservan.
+
+  NOVEDAD v10: en "Nueva familia" y "Nuevo tipo" se pueden escribir varios
+  nombres separados por comas (Normales, Invisibles, Metálicas) y se crean
+  todos de golpe. Los que ya existen no se repiten.
 
 
 13. IMPORTAR EL CATÁLOGO DESDE EXCEL

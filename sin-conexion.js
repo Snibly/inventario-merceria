@@ -8,7 +8,7 @@
    tablet descargue los archivos nuevos.
    ============================================================ */
 
-var VERSION = 'inventario-v9';
+var VERSION = 'inventario-v11';
 
 var ARCHIVOS = [
     './',
