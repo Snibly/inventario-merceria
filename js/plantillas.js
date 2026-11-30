@@ -85,7 +85,9 @@ function obtenerFilasSeleccion(seleccion) {
             medida: articulos[i].medida,
             color: describirColor(familia.id, articulos[i].color),
             cantidad: articulos[i].cantidad,
-            cantidadAnterior: articulos[i].cantidadAnterior
+            cantidadAnterior: articulos[i].cantidadAnterior,
+            nota: obtenerNota(articulos[i]),
+            recontar: estaPorRecontar(articulos[i])
         });
     }
     return filas;
@@ -122,7 +124,8 @@ function imprimirPlantilla(seleccion, filasEnBlanco) {
         html += '<td>' + escaparHtml(filas[i].producto) + '</td>';
         html += '<td>' + escaparHtml(filas[i].medida) + '</td>';
         html += '<td>' + escaparHtml(filas[i].color) + '</td>';
-        html += '<td></td><td></td>';
+        // La columna de notas lleva ya la nota que tenga el artículo
+        html += '<td></td><td>' + escaparHtml(filas[i].nota) + '</td>';
         html += '</tr>';
     }
 
@@ -142,7 +145,7 @@ function descargarPlantillaCsv(seleccion, filasEnBlanco) {
     lineas.push(filaCsv(['Familia', 'Producto', 'Medida', 'Color', 'Cantidad', 'Notas']));
 
     for (var i = 0; i < filas.length; i++) {
-        lineas.push(filaCsv([filas[i].familia, filas[i].producto, filas[i].medida, filas[i].color, '', '']));
+        lineas.push(filaCsv([filas[i].familia, filas[i].producto, filas[i].medida, filas[i].color, '', filas[i].nota]));
     }
     for (var j = 0; j < filasEnBlanco; j++) {
         lineas.push(filaCsv(['', '', '', '', '', '']));
@@ -160,7 +163,7 @@ function descargarPlantillaCsv(seleccion, filasEnBlanco) {
 function exportarRecuentoCsv() {
     var filas = obtenerFilasSeleccion('todo');
     var lineas = [];
-    lineas.push(filaCsv(['Familia', 'Producto', 'Medida', 'Color', 'Cantidad', 'Cantidad anterior', 'Diferencia']));
+    lineas.push(filaCsv(['Familia', 'Producto', 'Medida', 'Color', 'Cantidad', 'Cantidad anterior', 'Diferencia', 'Recontar', 'Nota']));
 
     for (var i = 0; i < filas.length; i++) {
         var cantidad = filas[i].cantidad;
@@ -177,7 +180,7 @@ function exportarRecuentoCsv() {
         }
 
         lineas.push(filaCsv([filas[i].familia, filas[i].producto, filas[i].medida, filas[i].color,
-            cantidad, anterior, diferencia]));
+            cantidad, anterior, diferencia, filas[i].recontar ? 'SÍ' : '', filas[i].nota]));
     }
 
     var contenido = '﻿' + lineas.join('\r\n');

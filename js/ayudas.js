@@ -5,6 +5,7 @@
      - Deshacer el último cambio
      - Ventana de aviso grande
      - Mantener la pantalla encendida
+     - Vibración corta al pulsar + o −
      - Usar el teclado del ordenador en el teclado y los avisos
    ============================================================ */
 
@@ -69,7 +70,8 @@ function pulsarTecla(tecla) {
 
 function aceptarTeclado() {
     if (textoTeclado !== '') {
-        cambiarCantidadArticulo(idArticuloTeclado, parseInt(textoTeclado, 10));
+        vibrarCorto();
+        cambiarCantidadArticulo(idArticuloTeclado, 'poner', parseInt(textoTeclado, 10));
     }
     cerrarTeclado();
 }
@@ -80,11 +82,11 @@ function aceptarTeclado() {
    Se guarda una lista con los últimos cambios de cantidad.
    ============================================================ */
 
-var historialDeshacer = [];     // [{ idArticulo, cantidadAntes }, ...]
+var historialDeshacer = [];     // [{ idArticulo, tipo, valor, cantidadAntes }, ...]
 var MAXIMO_DESHACER = 50;
 
-function guardarParaDeshacer(idArticulo, cantidadAntes) {
-    historialDeshacer.push({ idArticulo: idArticulo, cantidadAntes: cantidadAntes });
+function guardarParaDeshacer(idArticulo, tipo, valor, cantidadAntes) {
+    historialDeshacer.push({ idArticulo: idArticulo, tipo: tipo, valor: valor, cantidadAntes: cantidadAntes });
     if (historialDeshacer.length > MAXIMO_DESHACER) {
         historialDeshacer.shift();
     }
@@ -102,7 +104,14 @@ function deshacerUltimoCambio() {
     }
     var ultimo = historialDeshacer.pop();
     if (buscarArticulo(ultimo.idArticulo) !== null) {
-        ponerCantidad(ultimo.idArticulo, ultimo.cantidadAntes);
+        // Un + o − se deshace con lo contrario (así no se pisa lo que
+        // haya contado otra persona en el mismo artículo).
+        // Si antes estaba "sin contar", o era un número escrito, se vuelve a poner el de antes.
+        if (ultimo.tipo === 'sumar' && ultimo.cantidadAntes !== null) {
+            cambiarCantidad(ultimo.idArticulo, 'sumar', -ultimo.valor);
+        } else {
+            cambiarCantidad(ultimo.idArticulo, 'poner', ultimo.cantidadAntes);
+        }
         refrescarFila(ultimo.idArticulo);
     }
     actualizarBotonDeshacer();
@@ -137,6 +146,61 @@ function mostrarAviso(titulo, texto, textoPrincipal, accionPrincipal, textoSecun
 
 function cerrarAviso() {
     $('#ventanaAviso').removeClass('visible');
+}
+
+
+/* ============================================================
+   VENTANA DE UN ARTÍCULO: NOTA Y (en modo encargado) RECONTAR
+   ============================================================ */
+
+var idArticuloVentana = null;
+
+function abrirVentanaArticulo(idArticulo) {
+    var articulo = buscarArticulo(idArticulo);
+    idArticuloVentana = idArticulo;
+
+    $('#articuloTitulo').text(describirArticulo(articulo));
+    $('#campoNota').val(obtenerNota(articulo));
+
+    if (estaPorRecontar(articulo)) {
+        $('#botonMarcarArticulo').text('Quitar marca de recontar');
+    } else {
+        $('#botonMarcarArticulo').text('\u26A0 Marcar para recontar');
+    }
+    $('#ventanaArticulo').addClass('visible');
+}
+
+function cerrarVentanaArticulo() {
+    $('#ventanaArticulo').removeClass('visible');
+    idArticuloVentana = null;
+}
+
+function guardarNotaVentana() {
+    var id = idArticuloVentana;
+    var nota = $('#campoNota').val().trim();
+    cerrarVentanaArticulo();
+    ponerNota(id, nota, repintarSinMover);
+}
+
+function cambiarMarcaVentana() {
+    var articulo = buscarArticulo(idArticuloVentana);
+    cerrarVentanaArticulo();
+    marcarRecontar([articulo.id], !estaPorRecontar(articulo), repintarSinMover);
+}
+
+
+/* ============================================================
+   VIBRACIÓN CORTA
+   Para que se note que el toque ha contado sin mirar la pantalla.
+   Si la tablet no vibra (o es un ordenador), no pasa nada.
+   ============================================================ */
+
+var MILISEGUNDOS_VIBRACION = 30;
+
+function vibrarCorto() {
+    if (navigator.vibrate) {
+        navigator.vibrate(MILISEGUNDOS_VIBRACION);
+    }
 }
 
 
@@ -198,6 +262,14 @@ function pulsarTeclaFisica(evento) {
         return;
     }
 
+    if ($('#ventanaArticulo').hasClass('visible')) {
+        if (tecla === 'Escape') {
+            cerrarVentanaArticulo();
+            evento.preventDefault();
+        }
+        return;
+    }
+
     if ($('#ventanaAviso').hasClass('visible')) {
         if (tecla === 'Enter') {
             $('#avisoBotonPrincipal').trigger('click');
@@ -223,6 +295,10 @@ function prepararEventosAyudas() {
     $('#tecladoCancelar').on('click', cerrarTeclado);
 
     $('#botonDeshacer').on('click', deshacerUltimoCambio);
+
+    $('#botonGuardarNota').on('click', guardarNotaVentana);
+    $('#botonMarcarArticulo').on('click', cambiarMarcaVentana);
+    $('#botonCerrarArticulo').on('click', cerrarVentanaArticulo);
 
     $('#avisoBotonPrincipal').on('click', function () {
         cerrarAviso();

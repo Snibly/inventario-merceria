@@ -18,6 +18,8 @@ $(document).ready(function () {
     pedirAlmacenamientoPermanente();
     prepararEventos();
     prepararEventosAyudas();
+    prepararEventosRevision();
+    prepararEventosImportar();
     prepararBotonAtrasTablet();
     mostrarInicio();
     registrarFuncionamientoSinConexion();
@@ -57,7 +59,7 @@ function avisarSiFaltaCopia() {
     } else {
         return;
     }
-    mostrarAviso('Copia de seguridad', texto + ' Los datos solo están en esta tablet.',
+    mostrarAviso('Copia de seguridad', texto + ' Los datos solo están en este aparato.',
         'Descargar copia ahora', descargarCopiaSeguridad, 'Más tarde');
 }
 
@@ -66,11 +68,18 @@ function salirModoEncargado() {
     modoEdicion = false;
     $('body').removeClass('modo-encargado').addClass('modo-sencillo');
 
-    if (pantallaActual === 'pantallaHerramientas') {
+    if (esPantallaDeEncargado(pantallaActual)) {
         mostrarInicio();
     } else {
         repintarPantallaActual();
     }
+}
+
+// Pantallas que solo se ven en modo encargado
+function esPantallaDeEncargado(idPantalla) {
+    return idPantalla === 'pantallaHerramientas' ||
+           idPantalla === 'pantallaPanel' ||
+           idPantalla === 'pantallaDiferencias';
 }
 
 // Vuelve a dibujar la pantalla en la que estamos
@@ -104,6 +113,8 @@ function prepararBotonAtrasTablet() {
             cerrarTeclado();
         } else if ($('#ventanaAviso').hasClass('visible')) {
             cerrarAviso();
+        } else if ($('#ventanaArticulo').hasClass('visible')) {
+            cerrarVentanaArticulo();
         } else if (pantallaActual !== 'pantallaInicio') {
             volverAtras();
         }
@@ -119,8 +130,8 @@ function prepararBotonAtrasTablet() {
    ============================================================ */
 
 function registrarFuncionamientoSinConexion() {
-    var esSegura = location.protocol === 'https:' || location.hostname === 'localhost';
-    if ('serviceWorker' in navigator && esSegura) {
+    // Solo funciona en direcciones "seguras" (https://, como GitHub Pages)
+    if ('serviceWorker' in navigator && window.isSecureContext) {
         navigator.serviceWorker.register('sin-conexion.js');
     }
 }
@@ -130,7 +141,25 @@ function registrarFuncionamientoSinConexion() {
    CAMBIO DE PANTALLA
    ============================================================ */
 
+/* ============================================================
+   TAMAÑO DE LETRA
+   Pone en el <body> la clase "letra-grande" o "letra-muy-grande"
+   (ver estilos.css). "normal" no lleva clase.
+   ============================================================ */
+
+function aplicarTamanoLetra() {
+    var tamano = obtenerTamanoLetra();
+    $('body').removeClass('letra-grande letra-muy-grande');
+    if (tamano !== 'normal') {
+        $('body').addClass('letra-' + tamano);
+    }
+    // Marcar el botón elegido en Herramientas
+    $('.boton-tamano').removeClass('boton-principal');
+    $('.boton-tamano[data-tamano="' + tamano + '"]').addClass('boton-principal');
+}
+
 function cambiarPantalla(idPantalla, titulo) {
+    aplicarTamanoLetra();
     $('.pantalla').hide();
     $('#' + idPantalla).show();
     $('#tituloPantalla').text(titulo);
@@ -162,6 +191,8 @@ function volverAtras() {
         mostrarFamilia(idFamiliaActual);
     } else if (pantallaActual === 'pantallaFamilia') {
         mostrarInicio();
+    } else if (pantallaActual === 'pantallaPanel' || pantallaActual === 'pantallaDiferencias') {
+        mostrarHerramientas();
     } else if (pantallaActual === 'pantallaHerramientas') {
         if (pantallaAntesDeHerramientas === 'pantallaColores') {
             mostrarColores(idProductoActual, medidaActual);
@@ -208,6 +239,12 @@ function pintarMigas() {
     }
     if (pantallaActual === 'pantallaHerramientas') {
         html += ' &rsaquo; <span>Herramientas</span>';
+    }
+    if (pantallaActual === 'pantallaPanel') {
+        html += ' &rsaquo; Herramientas &rsaquo; <span>Panel de progreso</span>';
+    }
+    if (pantallaActual === 'pantallaDiferencias') {
+        html += ' &rsaquo; Herramientas &rsaquo; <span>Revisar diferencias</span>';
     }
 
     $('#migas').html(html);
@@ -270,6 +307,7 @@ function pintarFamilias() {
         html += '<span class="tarjeta-nombre">' + escaparHtml(familia.nombre) + '</span>';
         html += '<span class="tarjeta-detalle">' + numeroProductos + ' productos</span>';
         html += htmlProgreso(progreso);
+        html += htmlMarcaRecontar(obtenerArticulosDeFamilia(familia.id));
         html += '</button>';
     }
 
@@ -322,6 +360,7 @@ function pintarProductos() {
         html += '<button type="button" class="tarjeta tarjeta-producto" data-id="' + producto.id + '">';
         html += '<span class="tarjeta-nombre">' + escaparHtml(producto.nombre) + '</span>';
         html += htmlProgreso(progreso);
+        html += htmlMarcaRecontar(obtenerArticulosDeProducto(producto.id));
         html += '</button>';
     }
 
@@ -374,6 +413,7 @@ function pintarMedidas() {
         html += '<span class="tarjeta-nombre">' + escaparHtml(nombreMedida) + '</span>';
         html += '<span class="tarjeta-detalle">' + articulos.length + ' colores</span>';
         html += htmlProgreso(progreso);
+        html += htmlMarcaRecontar(articulos);
         html += '</button>';
     }
 
@@ -464,6 +504,10 @@ function htmlFilaArticulo(articulo) {
         claseEstado = 'contado';
     }
 
+    if (estaPorRecontar(articulo)) {
+        claseEstado = claseEstado + ' por-recontar';
+    }
+
     var html = '';
     html += '<div class="fila-articulo ' + claseEstado + '" data-id="' + articulo.id + '">';
     html += htmlMuestraColor(nombreColor);
@@ -474,7 +518,15 @@ function htmlFilaArticulo(articulo) {
     if (articulo.cantidadAnterior !== null) {
         html += '<small class="anterior">Anterior: ' + articulo.cantidadAnterior + '</small>';
     }
+    if (estaPorRecontar(articulo)) {
+        html += '<small class="aviso-recontar">&#9888; Volver a contar</small>';
+    }
+    if (obtenerNota(articulo) !== '') {
+        html += '<small class="nota-articulo">&#9998; ' + escaparHtml(obtenerNota(articulo)) + '</small>';
+    }
     html += '</span>';
+    // Abre la ventana de nota (y de recontar, en modo encargado)
+    html += '<button type="button" class="boton-nota">Nota</button>';
     html += '<button type="button" class="boton-cantidad boton-restar">&minus;</button>';
     // Al tocar el número se abre el teclado grande (ver ayudas.js)
     html += '<button type="button" class="campo-cantidad">' + valorCampo + '</button>';
@@ -511,10 +563,21 @@ function refrescarFila(idArticulo) {
 }
 
 // TODOS los cambios de cantidad pasan por aquí:
-// guarda para deshacer, cambia, refresca y comprueba si se ha terminado algo
-function cambiarCantidadArticulo(idArticulo, cantidadNueva) {
+// guarda para deshacer, cambia, refresca y comprueba si se ha terminado algo.
+//   tipo "sumar": valor 1 o -1
+//   tipo "poner": valor = número escrito con el teclado
+function cambiarCantidadArticulo(idArticulo, tipo, valor) {
     var articulo = buscarArticulo(idArticulo);
-    if (articulo.cantidad === cantidadNueva) {
+    if (articulo === null) {
+        return;
+    }
+    var cantidadAntes = articulo.cantidad;
+
+    // Si no cambia nada (por ejemplo, restar estando en 0), no hacemos nada
+    if (tipo === 'poner' && cantidadAntes === valor) {
+        return;
+    }
+    if (tipo === 'sumar' && valor < 0 && cantidadAntes === 0) {
         return;
     }
 
@@ -522,8 +585,8 @@ function cambiarCantidadArticulo(idArticulo, cantidadNueva) {
     var medidaEstabaTerminada = estaTodoContado(articulosMedida);
     var inventarioEstabaTerminado = estaTodoContado(datos.articulos);
 
-    guardarParaDeshacer(idArticulo, articulo.cantidad);
-    ponerCantidad(idArticulo, cantidadNueva);
+    guardarParaDeshacer(idArticulo, tipo, valor, cantidadAntes);
+    cambiarCantidad(idArticulo, tipo, valor);
     refrescarFila(idArticulo);
 
     if (!inventarioEstabaTerminado && estaTodoContado(datos.articulos)) {
@@ -534,19 +597,69 @@ function cambiarCantidadArticulo(idArticulo, cantidadNueva) {
 }
 
 function sumarUno(idArticulo) {
-    var cantidad = buscarArticulo(idArticulo).cantidad;
-    if (cantidad === null) {
-        cantidad = 0;
-    }
-    cambiarCantidadArticulo(idArticulo, cantidad + 1);
+    vibrarCorto();
+    cambiarCantidadArticulo(idArticulo, 'sumar', 1);
 }
 
 function restarUno(idArticulo) {
-    var cantidad = buscarArticulo(idArticulo).cantidad;
-    if (cantidad === null || cantidad <= 0) {
-        cambiarCantidadArticulo(idArticulo, 0);
-    } else {
-        cambiarCantidadArticulo(idArticulo, cantidad - 1);
+    vibrarCorto();
+    cambiarCantidadArticulo(idArticulo, 'sumar', -1);
+}
+
+
+/* ============================================================
+   REPINTAR SIN MOVERSE
+   Vuelve a dibujar la pantalla en la que estamos sin cambiar de
+   pantalla (y sin borrar el "Deshacer"). Se usa, por ejemplo,
+   después de guardar una nota o marcar un artículo.
+   Si lo que estábamos viendo ya no existe, volvemos a donde se pueda.
+   ============================================================ */
+
+function repintarSinMover() {
+    if (pantallaActual === 'pantallaInicio') {
+        pintarFamilias();
+        return;
+    }
+    if (pantallaActual === 'pantallaHerramientas') {
+        return;
+    }
+    if (pantallaActual === 'pantallaPanel') {
+        pintarPanel();
+        return;
+    }
+    if (pantallaActual === 'pantallaDiferencias') {
+        pintarDiferencias();
+        return;
+    }
+
+    if (buscarFamilia(idFamiliaActual) === null) {
+        mostrarInicio();
+        return;
+    }
+    if (pantallaActual === 'pantallaFamilia') {
+        pintarProductos();
+        pintarCodigosColor();
+        $('#tituloPantalla').text(buscarFamilia(idFamiliaActual).nombre);
+        pintarMigas();
+        return;
+    }
+
+    if (buscarProducto(idProductoActual) === null) {
+        mostrarFamilia(idFamiliaActual);
+        return;
+    }
+    if (pantallaActual === 'pantallaProducto') {
+        pintarMedidas();
+        pintarMigas();
+        return;
+    }
+
+    if (pantallaActual === 'pantallaColores') {
+        if (obtenerArticulosDeMedida(idProductoActual, medidaActual).length === 0) {
+            mostrarProducto(idProductoActual);
+        } else {
+            pintarColores();
+        }
     }
 }
 
@@ -599,7 +712,7 @@ function mostrarHerramientas() {
     if (!modoEncargado) {
         return;
     }
-    if (pantallaActual !== 'pantallaHerramientas') {
+    if (!esPantallaDeEncargado(pantallaActual)) {
         pantallaAntesDeHerramientas = pantallaActual;
     }
     rellenarSelectorPlantilla();
@@ -658,8 +771,9 @@ function preguntarRestaurarCopia(datosCopia, nombreArchivo) {
     texto += 'Lo que hay ahora se sustituirá por la copia.';
 
     mostrarAviso('¿Restaurar esta copia?', texto, 'Sí, restaurar la copia', function () {
-        restaurarDatos(datosCopia);
-        mostrarAviso('Copia restaurada', resumirDatos(datos), 'Vale', mostrarInicio, '');
+        restaurarDatos(datosCopia, function () {
+            mostrarAviso('Copia restaurada', resumirDatos(datos), 'Vale', mostrarInicio, '');
+        });
     }, 'Cancelar');
 }
 
@@ -687,6 +801,18 @@ function separarPorComas(texto) {
         }
     }
     return resultado;
+}
+
+// Copia el tipo actual (medidas y colores) con otro nombre y va a él
+function preguntarDuplicarProducto() {
+    var producto = buscarProducto(idProductoActual);
+    var nombre = pedirNombre('Nombre del tipo nuevo.\nSe copiarán todas las medidas y colores de "' +
+        producto.nombre + '" (sin cantidades ni notas):', '');
+    if (nombre !== null) {
+        duplicarProducto(idProductoActual, nombre, function (respuesta) {
+            mostrarProducto(respuesta.id);
+        });
+    }
 }
 
 function pedirNombre(mensaje, valorInicial) {
@@ -734,25 +860,26 @@ function prepararEventos() {
         if (nombre === '') {
             return;
         }
-        crearFamilia(nombre);
-        $('#campoNombreFamilia').val('');
-        pintarFamilias();
+        crearFamilia(nombre, function () {
+            $('#campoNombreFamilia').val('');
+            pintarFamilias();
+        });
     });
 
     $('#botonRenombrarFamilia').on('click', function () {
         var familia = buscarFamilia(idFamiliaActual);
         var nombre = pedirNombre('Nuevo nombre de la familia:', familia.nombre);
         if (nombre !== null) {
-            renombrarFamilia(idFamiliaActual, nombre);
-            mostrarFamilia(idFamiliaActual);
+            renombrarFamilia(idFamiliaActual, nombre, function () {
+                mostrarFamilia(idFamiliaActual);
+            });
         }
     });
 
     $('#botonBorrarFamilia').on('click', function () {
         var familia = buscarFamilia(idFamiliaActual);
         if (confirm('¿Borrar la familia "' + familia.nombre + '" con todos sus productos y recuentos?')) {
-            borrarFamilia(idFamiliaActual);
-            mostrarInicio();
+            borrarFamilia(idFamiliaActual, mostrarInicio);
         }
     });
 
@@ -769,17 +896,17 @@ function prepararEventos() {
             alert('Escribe el código y el color.');
             return;
         }
-        ponerCodigoColor(idFamiliaActual, codigo, nombreColor);
-        $('#campoCodigo').val('').focus();
-        $('#campoNombreCodigo').val('');
-        pintarCodigosColor();
+        ponerCodigoColor(idFamiliaActual, codigo, nombreColor, function () {
+            $('#campoCodigo').val('').focus();
+            $('#campoNombreCodigo').val('');
+            pintarCodigosColor();
+        });
     });
 
     $('#listaCodigosColor').on('click', '.boton-quitar-codigo', function () {
         var codigo = String($(this).data('codigo'));
         if (confirm('¿Quitar el código ' + codigo + '?')) {
-            quitarCodigoColor(idFamiliaActual, codigo);
-            pintarCodigosColor();
+            quitarCodigoColor(idFamiliaActual, codigo, pintarCodigosColor);
         }
     });
 
@@ -794,28 +921,34 @@ function prepararEventos() {
         if (nombre === '') {
             return;
         }
-        var producto = crearProducto(idFamiliaActual, nombre);
-        $('#campoNombreProducto').val('');
-        // Vamos directos al producto para darle medidas y colores
-        mostrarProducto(producto.id);
+        crearProducto(idFamiliaActual, nombre, function (respuesta) {
+            $('#campoNombreProducto').val('');
+            // Vamos directos al producto para darle medidas y colores
+            mostrarProducto(respuesta.id);
+        });
     });
 
     $('#botonRenombrarProducto').on('click', function () {
         var producto = buscarProducto(idProductoActual);
         var nombre = pedirNombre('Nuevo nombre del tipo:', producto.nombre);
         if (nombre !== null) {
-            renombrarProducto(idProductoActual, nombre);
-            mostrarProducto(idProductoActual);
+            renombrarProducto(idProductoActual, nombre, function () {
+                mostrarProducto(idProductoActual);
+            });
         }
     });
 
     $('#botonBorrarProducto').on('click', function () {
         var producto = buscarProducto(idProductoActual);
         if (confirm('¿Borrar el tipo "' + producto.nombre + '" con todas sus medidas y colores?')) {
-            borrarProducto(idProductoActual);
-            mostrarFamilia(idFamiliaActual);
+            borrarProducto(idProductoActual, function () {
+                mostrarFamilia(idFamiliaActual);
+            });
         }
     });
+
+    $('#botonDuplicarProducto').on('click', preguntarDuplicarProducto);
+    $('#botonDuplicarDesdeColores').on('click', preguntarDuplicarProducto);
 
     $('#botonImprimirProducto').on('click', function () {
         imprimirPlantilla('producto-' + idProductoActual, 5);
@@ -844,8 +977,9 @@ function prepararEventos() {
     $('#botonRenombrarMedida').on('click', function () {
         var nombre = pedirNombre('Nuevo nombre de la medida:', medidaActual);
         if (nombre !== null) {
-            renombrarMedida(idProductoActual, medidaActual, nombre);
-            mostrarColores(idProductoActual, nombre);
+            renombrarMedida(idProductoActual, medidaActual, nombre, function () {
+                mostrarColores(idProductoActual, nombre);
+            });
         }
     });
 
@@ -860,14 +994,14 @@ function prepararEventos() {
             return;
         }
 
-        var creados = crearArticulosCombinados(idProductoActual, medidas, colores);
-        $('#campoMedidas').val('');
-        $('#campoColores').val('');
-
-        if (creados === 0) {
-            alert('Esas combinaciones ya existían. No se ha creado nada nuevo.');
-        }
-        mostrarProducto(idProductoActual);
+        crearArticulosCombinados(idProductoActual, medidas, colores, function (creados) {
+            $('#campoMedidas').val('');
+            $('#campoColores').val('');
+            if (creados === 0) {
+                alert('Esas combinaciones ya existían. No se ha creado nada nuevo.');
+            }
+            mostrarProducto(idProductoActual);
+        });
     });
 
     // "Falta un color": añade un color a la medida que se está contando
@@ -880,11 +1014,12 @@ function prepararEventos() {
         if (colores.length === 0) {
             return;
         }
-        var creados = crearArticulosCombinados(idProductoActual, [medidaActual], colores);
-        if (creados === 0) {
-            alert('Ese color ya está en la lista.');
-        }
-        pintarColores();
+        crearArticulosCombinados(idProductoActual, [medidaActual], colores, function (creados) {
+            if (creados === 0) {
+                alert('Ese color ya está en la lista.');
+            }
+            pintarColores();
+        });
     });
 
     /* ----- Recuento ----- */
@@ -902,6 +1037,10 @@ function prepararEventos() {
         abrirTeclado($(this).closest('.fila-articulo').data('id'));
     });
 
+    $('#listaArticulos').on('click', '.boton-nota', function () {
+        abrirVentanaArticulo($(this).closest('.fila-articulo').data('id'));
+    });
+
     $('#botonModoEdicion').on('click', function () {
         modoEdicion = !modoEdicion;
         pintarColores();
@@ -912,13 +1051,14 @@ function prepararEventos() {
         var articulo = buscarArticulo(id);
         var descripcion = (articulo.medida + ' ' + articulo.color).trim();
         if (confirm('¿Quitar "' + descripcion + '"?')) {
-            borrarArticulo(id);
-            // Si la medida se queda sin colores, volvemos a las medidas
-            if (obtenerArticulosDeMedida(idProductoActual, medidaActual).length === 0) {
-                mostrarProducto(idProductoActual);
-            } else {
-                pintarColores();
-            }
+            borrarArticulo(id, function () {
+                // Si la medida se queda sin colores, volvemos a las medidas
+                if (obtenerArticulosDeMedida(idProductoActual, medidaActual).length === 0) {
+                    mostrarProducto(idProductoActual);
+                } else {
+                    pintarColores();
+                }
+            });
         }
     });
 
@@ -936,9 +1076,10 @@ function prepararEventos() {
     $('#botonNuevoInventario').on('click', function () {
         if (confirm('¿Empezar un inventario nuevo? Todas las cantidades quedarán "sin contar". Antes se descargará una copia de seguridad.')) {
             descargarCopiaSeguridad();
-            empezarNuevoInventario();
-            alert('Listo. Ya puedes empezar a contar.');
-            mostrarInicio();
+            empezarNuevoInventario(function () {
+                alert('Listo. Ya puedes empezar a contar.');
+                mostrarInicio();
+            });
         }
     });
 
@@ -962,6 +1103,11 @@ function prepararEventos() {
         $(this).val('');
     });
 
+    $('.boton-tamano').on('click', function () {
+        cambiarTamanoLetra($(this).data('tamano'));
+        aplicarTamanoLetra();
+    });
+
     $('#botonCambiarCodigo').on('click', function () {
         var codigo = prompt('Escribe el código nuevo (4 cifras):');
         if (codigo === null) {
@@ -972,15 +1118,15 @@ function prepararEventos() {
             alert('Tienen que ser 4 cifras.');
             return;
         }
-        cambiarCodigoEncargado(codigo);
-        alert('Código cambiado.');
+        cambiarCodigoEncargado(codigo, function () {
+            alert('Código cambiado.');
+        });
     });
 
     $('#botonBorrarTodo').on('click', function () {
         if (confirm('¿Seguro que quieres borrar TODO? Esto no se puede deshacer.')) {
             if (confirm('Última confirmación: se borrarán todas las familias, productos y recuentos.')) {
-                borrarTodosLosDatos();
-                mostrarInicio();
+                borrarTodosLosDatos(mostrarInicio);
             }
         }
     });

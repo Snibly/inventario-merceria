@@ -1,16 +1,23 @@
 /* ============================================================
    datos.js
    Todo lo relacionado con guardar y leer la información.
-   Los datos se guardan en el navegador de la tablet (localStorage).
+   Los datos se guardan en el navegador de cada aparato
+   (localStorage). Para pasarlos de un aparato a otro se usan
+   las copias de seguridad (.json).
 
    Estructura:
      familias:  { id, nombre, codigosColor }
                 codigosColor = { '701': 'Negro', '501': 'Rojo', ... }
      productos: { id, idFamilia, nombre }
      articulos: { id, idProducto, medida, color,
-                  cantidad, cantidadAnterior }
+                  cantidad, cantidadAnterior, recontar, nota }
+                cantidad = null significa "todavía sin contar"
+                recontar = 1 si el encargado ha pedido volver a contarlo
      ajustes:   { codigoEncargado, fechaUltimaCopia }
-   cantidad = null significa "todavía sin contar".
+
+   Las funciones que cambian algo reciben al final "alTerminar":
+   una función que se llama cuando el cambio ya está guardado
+   (por ejemplo, para volver a dibujar la pantalla).
    ============================================================ */
 
 var CLAVE_ALMACEN = 'inventarioMerceria';
@@ -30,16 +37,35 @@ function datosVacios() {
 
 // Si los datos son de una versión anterior y les falta algo, lo añadimos
 function completarDatos() {
+    var i;
+    if (!datos.siguienteId) {
+        datos.siguienteId = 1;
+    }
     if (!datos.ajustes) {
         datos.ajustes = { codigoEncargado: CODIGO_INICIAL };
     }
     if (datos.ajustes.fechaUltimaCopia === undefined) {
         datos.ajustes.fechaUltimaCopia = null;
     }
-    for (var i = 0; i < datos.familias.length; i++) {
+    for (i = 0; i < datos.familias.length; i++) {
         if (!datos.familias[i].codigosColor) {
             datos.familias[i].codigosColor = {};
         }
+    }
+    for (i = 0; i < datos.articulos.length; i++) {
+        if (datos.articulos[i].recontar === undefined) {
+            datos.articulos[i].recontar = 0;
+        }
+        if (datos.articulos[i].nota === undefined) {
+            datos.articulos[i].nota = '';
+        }
+    }
+}
+
+// Llama a alTerminar (si se ha pasado) con lo que haga falta
+function terminar(alTerminar, respuesta) {
+    if (alTerminar) {
+        alTerminar(respuesta);
     }
 }
 
@@ -94,25 +120,25 @@ function buscarPorId(lista, id) {
 
 /* ---------- Familias ---------- */
 
-function crearFamilia(nombre) {
-    var familia = { id: nuevoId(), nombre: nombre, codigosColor: {} };
-    datos.familias.push(familia);
-    guardarDatos();
-    return familia;
-}
-
 function buscarFamilia(id) {
     return buscarPorId(datos.familias, id);
 }
 
-function renombrarFamilia(id, nombreNuevo) {
-    var familia = buscarFamilia(id);
-    familia.nombre = nombreNuevo;
+function crearFamilia(nombre, alTerminar) {
+    var familia = { id: nuevoId(), nombre: nombre, codigosColor: {} };
+    datos.familias.push(familia);
     guardarDatos();
+    terminar(alTerminar, { id: familia.id });
+}
+
+function renombrarFamilia(id, nombreNuevo, alTerminar) {
+    buscarFamilia(id).nombre = nombreNuevo;
+    guardarDatos();
+    terminar(alTerminar);
 }
 
 // Borra la familia y todo lo que tiene dentro
-function borrarFamilia(id) {
+function borrarFamilia(id, alTerminar) {
     var productos = obtenerProductosDeFamilia(id);
     for (var i = 0; i < productos.length; i++) {
         quitarArticulosDeProducto(productos[i].id);
@@ -124,17 +150,11 @@ function borrarFamilia(id) {
         return familia.id !== id;
     });
     guardarDatos();
+    terminar(alTerminar);
 }
 
 
-/* ---------- Productos ---------- */
-
-function crearProducto(idFamilia, nombre) {
-    var producto = { id: nuevoId(), idFamilia: idFamilia, nombre: nombre };
-    datos.productos.push(producto);
-    guardarDatos();
-    return producto;
-}
+/* ---------- Productos (tipos) ---------- */
 
 function buscarProducto(id) {
     return buscarPorId(datos.productos, id);
@@ -146,18 +166,42 @@ function obtenerProductosDeFamilia(idFamilia) {
     });
 }
 
-function renombrarProducto(id, nombreNuevo) {
-    var producto = buscarProducto(id);
-    producto.nombre = nombreNuevo;
+// alTerminar(respuesta): respuesta.id es el id del producto nuevo
+function crearProducto(idFamilia, nombre, alTerminar) {
+    var producto = { id: nuevoId(), idFamilia: idFamilia, nombre: nombre };
+    datos.productos.push(producto);
     guardarDatos();
+    terminar(alTerminar, { id: producto.id });
 }
 
-function borrarProducto(id) {
+function renombrarProducto(id, nombreNuevo, alTerminar) {
+    buscarProducto(id).nombre = nombreNuevo;
+    guardarDatos();
+    terminar(alTerminar);
+}
+
+function borrarProducto(id, alTerminar) {
     quitarArticulosDeProducto(id);
     datos.productos = datos.productos.filter(function (producto) {
         return producto.id !== id;
     });
     guardarDatos();
+    terminar(alTerminar);
+}
+
+// Copia un tipo con todas sus medidas y colores (sin cantidades ni notas).
+// alTerminar(respuesta): respuesta.id es el id del tipo nuevo
+function duplicarProducto(id, nombreNuevo, alTerminar) {
+    var original = buscarProducto(id);
+    var copia = { id: nuevoId(), idFamilia: original.idFamilia, nombre: nombreNuevo };
+    datos.productos.push(copia);
+
+    var articulos = obtenerArticulosDeProducto(id);
+    for (var i = 0; i < articulos.length; i++) {
+        datos.articulos.push(articuloNuevo(copia.id, articulos[i].medida, articulos[i].color));
+    }
+    guardarDatos();
+    terminar(alTerminar, { id: copia.id });
 }
 
 
@@ -165,6 +209,19 @@ function borrarProducto(id) {
 
 function buscarArticulo(id) {
     return buscarPorId(datos.articulos, id);
+}
+
+function articuloNuevo(idProducto, medida, color) {
+    return {
+        id: nuevoId(),
+        idProducto: idProducto,
+        medida: medida,
+        color: color,
+        cantidad: null,
+        cantidadAnterior: null,
+        recontar: 0,
+        nota: ''
+    };
 }
 
 // Compara dos textos teniendo en cuenta los números:
@@ -202,8 +259,8 @@ function obtenerArticulosDeFamilia(idFamilia) {
 function existeArticulo(idProducto, medida, color) {
     var articulos = obtenerArticulosDeProducto(idProducto);
     for (var i = 0; i < articulos.length; i++) {
-        var mismaMedida = articulos[i].medida.toLowerCase() === medida.toLowerCase();
-        var mismoColor = articulos[i].color.toLowerCase() === color.toLowerCase();
+        var mismaMedida = compararTextos(articulos[i].medida, medida) === 0;
+        var mismoColor = compararTextos(articulos[i].color, color) === 0;
         if (mismaMedida && mismoColor) {
             return true;
         }
@@ -212,8 +269,8 @@ function existeArticulo(idProducto, medida, color) {
 }
 
 // Crea un artículo por cada medida combinada con cada color.
-// Devuelve cuántos artículos nuevos se han creado.
-function crearArticulosCombinados(idProducto, listaMedidas, listaColores) {
+// alTerminar(creados) recibe cuántos artículos nuevos se han creado.
+function crearArticulosCombinados(idProducto, listaMedidas, listaColores, alTerminar) {
     // Si una lista viene vacía, usamos "" para que la combinación funcione igual
     if (listaMedidas.length === 0) {
         listaMedidas = [''];
@@ -225,26 +282,17 @@ function crearArticulosCombinados(idProducto, listaMedidas, listaColores) {
     var creados = 0;
     for (var m = 0; m < listaMedidas.length; m++) {
         for (var c = 0; c < listaColores.length; c++) {
-            var medida = listaMedidas[m];
-            var color = listaColores[c];
-            if (!existeArticulo(idProducto, medida, color)) {
-                datos.articulos.push({
-                    id: nuevoId(),
-                    idProducto: idProducto,
-                    medida: medida,
-                    color: color,
-                    cantidad: null,
-                    cantidadAnterior: null
-                });
+            if (!existeArticulo(idProducto, listaMedidas[m], listaColores[c])) {
+                datos.articulos.push(articuloNuevo(idProducto, listaMedidas[m], listaColores[c]));
                 creados = creados + 1;
             }
         }
     }
     guardarDatos();
-    return creados;
+    terminar(alTerminar, creados);
 }
 
-// Lista de medidas distintas de un producto, en el orden en que se crearon
+// Lista de medidas distintas de un producto, ya ordenadas
 function obtenerMedidasDeProducto(idProducto) {
     var medidas = [];
     var articulos = obtenerArticulosDeProducto(idProducto);
@@ -263,19 +311,21 @@ function obtenerArticulosDeMedida(idProducto, medida) {
     });
 }
 
-function renombrarMedida(idProducto, medidaVieja, medidaNueva) {
+function renombrarMedida(idProducto, medidaVieja, medidaNueva, alTerminar) {
     var articulos = obtenerArticulosDeMedida(idProducto, medidaVieja);
     for (var i = 0; i < articulos.length; i++) {
         articulos[i].medida = medidaNueva;
     }
     guardarDatos();
+    terminar(alTerminar);
 }
 
-function borrarArticulo(id) {
+function borrarArticulo(id, alTerminar) {
     datos.articulos = datos.articulos.filter(function (articulo) {
         return articulo.id !== id;
     });
     guardarDatos();
+    terminar(alTerminar);
 }
 
 function quitarArticulosDeProducto(idProducto) {
@@ -285,12 +335,81 @@ function quitarArticulosDeProducto(idProducto) {
 }
 
 
+/* ---------- Notas ---------- */
+
+// Nota de un artículo ("" para quitarla)
+function ponerNota(id, nota, alTerminar) {
+    buscarArticulo(id).nota = nota.substring(0, 255);
+    guardarDatos();
+    terminar(alTerminar);
+}
+
+function obtenerNota(articulo) {
+    if (!articulo.nota) {
+        return '';
+    }
+    return articulo.nota;
+}
+
+
+/* ---------- Recontar ---------- */
+
+// Marca (true) o desmarca (false) una lista de artículos para recontar
+function marcarRecontar(listaIds, marcar, alTerminar) {
+    var valor = 0;
+    if (marcar) {
+        valor = 1;
+    }
+    for (var i = 0; i < listaIds.length; i++) {
+        var articulo = buscarArticulo(listaIds[i]);
+        if (articulo !== null) {
+            articulo.recontar = valor;
+        }
+    }
+    guardarDatos();
+    terminar(alTerminar);
+}
+
+function estaPorRecontar(articulo) {
+    return articulo.recontar === 1;
+}
+
+// Cuántos artículos de una lista están marcados para recontar
+function contarPorRecontar(listaArticulos) {
+    var total = 0;
+    for (var i = 0; i < listaArticulos.length; i++) {
+        if (estaPorRecontar(listaArticulos[i])) {
+            total = total + 1;
+        }
+    }
+    return total;
+}
+
+// Todos los artículos marcados para recontar
+function obtenerArticulosPorRecontar() {
+    return datos.articulos.filter(estaPorRecontar);
+}
+
+
 /* ---------- Cantidades ---------- */
 
-// cantidad puede ser un número o null (sin contar)
-function ponerCantidad(idArticulo, cantidad) {
+// Cambia la cantidad de un artículo.
+//   tipo "sumar": valor es 1 o -1 (nunca baja de 0)
+//   tipo "poner": valor es el número (o null = sin contar)
+// Al contarlo se le quita la marca de recontar.
+function cambiarCantidad(idArticulo, tipo, valor) {
     var articulo = buscarArticulo(idArticulo);
-    articulo.cantidad = cantidad;
+
+    if (tipo === 'sumar') {
+        var actual = articulo.cantidad;
+        if (actual === null) {
+            actual = 0;
+        }
+        articulo.cantidad = Math.max(0, actual + valor);
+    } else {
+        articulo.cantidad = valor;
+    }
+    articulo.recontar = 0;
     guardarDatos();
 }
 
@@ -311,25 +430,31 @@ function calcularProgreso(listaArticulos) {
     return { total: listaArticulos.length, contados: contados };
 }
 
-// Guarda lo contado como "anterior" y deja todo sin contar
-function empezarNuevoInventario() {
+// Guarda lo contado como "anterior", deja todo sin contar y quita las marcas
+function empezarNuevoInventario(alTerminar) {
     for (var i = 0; i < datos.articulos.length; i++) {
         var articulo = datos.articulos[i];
         if (articulo.cantidad !== null) {
             articulo.cantidadAnterior = articulo.cantidad;
         }
         articulo.cantidad = null;
+        articulo.recontar = 0;
     }
     guardarDatos();
+    terminar(alTerminar);
 }
 
 // Borra familias, productos y recuentos, pero conserva el código del encargado
-function borrarTodosLosDatos() {
+function borrarTodosLosDatos(alTerminar) {
     var codigo = datos.ajustes.codigoEncargado;
     datos = datosVacios();
     datos.ajustes.codigoEncargado = codigo;
     guardarDatos();
+    terminar(alTerminar);
 }
+
+
+/* ---------- Copias de seguridad ---------- */
 
 // Comprueba que un objeto tiene la forma de una copia de esta app
 function esCopiaValida(datosCopia) {
@@ -354,15 +479,134 @@ function escribirCantidad(numero, singular, plural) {
     return numero + ' ' + plural;
 }
 
-// Sustituye todos los datos por los de una copia de seguridad
-function restaurarDatos(datosCopia) {
+// Sustituye todos los datos por los de una copia de seguridad.
+// Si la copia viene de la versión del ordenador de la tienda (sin
+// "siguienteId"), se calcula para que los ids nuevos no se repitan.
+function restaurarDatos(datosCopia, alTerminar) {
     if (!esCopiaValida(datosCopia)) {
-        return false;
+        return;
     }
     datos = datosCopia;
     completarDatos();
+
+    var mayorId = 0;
+    var listas = [datos.familias, datos.productos, datos.articulos];
+    for (var l = 0; l < listas.length; l++) {
+        for (var i = 0; i < listas[l].length; i++) {
+            mayorId = Math.max(mayorId, listas[l][i].id);
+        }
+    }
+    datos.siguienteId = Math.max(datos.siguienteId, mayorId + 1);
+
     guardarDatos();
-    return true;
+    terminar(alTerminar);
+}
+
+
+/* ---------- Importar catálogo ----------
+   filas = [ { familia, tipo, medida, color, nombreColor }, ... ]
+   Añade a "conjunto" lo que falte, sin repetir lo que ya exista
+   (comparando sin mayúsculas ni tildes). No borra nada.
+   Devuelve cuántas cosas nuevas ha creado.
+   Se usa dos veces: primero sobre una copia de los datos, para
+   enseñar el resumen antes de importar, y después sobre los de verdad. */
+
+function importarFilasEn(conjunto, filas) {
+    var resumen = { familias: 0, tipos: 0, articulos: 0, codigos: 0 };
+
+    // Busca en una lista un elemento por su nombre (y opcionalmente por otro campo)
+    function buscarPorNombre(lista, nombre, campo, valor) {
+        for (var i = 0; i < lista.length; i++) {
+            var mismoNombre = compararTextos(lista[i].nombre, nombre) === 0;
+            if (mismoNombre && (campo === undefined || lista[i][campo] === valor)) {
+                return lista[i];
+            }
+        }
+        return null;
+    }
+
+    function siguienteId() {
+        var id = conjunto.siguienteId;
+        conjunto.siguienteId = conjunto.siguienteId + 1;
+        return id;
+    }
+
+    function existeEn(idProducto, medida, color) {
+        for (var i = 0; i < conjunto.articulos.length; i++) {
+            var articulo = conjunto.articulos[i];
+            if (articulo.idProducto === idProducto &&
+                compararTextos(articulo.medida, medida) === 0 &&
+                compararTextos(articulo.color, color) === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    for (var f = 0; f < filas.length; f++) {
+        var fila = filas[f];
+
+        var familia = buscarPorNombre(conjunto.familias, fila.familia);
+        if (familia === null) {
+            familia = { id: siguienteId(), nombre: fila.familia, codigosColor: {} };
+            conjunto.familias.push(familia);
+            resumen.familias++;
+        }
+
+        var tipo = buscarPorNombre(conjunto.productos, fila.tipo, 'idFamilia', familia.id);
+        if (tipo === null) {
+            tipo = { id: siguienteId(), idFamilia: familia.id, nombre: fila.tipo };
+            conjunto.productos.push(tipo);
+            resumen.tipos++;
+        }
+
+        if (!existeEn(tipo.id, fila.medida, fila.color)) {
+            conjunto.articulos.push({
+                id: siguienteId(), idProducto: tipo.id, medida: fila.medida, color: fila.color,
+                cantidad: null, cantidadAnterior: null, recontar: 0, nota: ''
+            });
+            resumen.articulos++;
+        }
+
+        // Si la fila trae el nombre del color, el color se guarda como código (701 = Negro)
+        if (fila.color !== '' && fila.nombreColor !== '' &&
+            familia.codigosColor[fila.color] !== fila.nombreColor) {
+            if (familia.codigosColor[fila.color] === undefined) {
+                resumen.codigos++;
+            }
+            familia.codigosColor[fila.color] = fila.nombreColor;
+        }
+    }
+    return resumen;
+}
+
+// Lo que pasaría si se importan estas filas (sin cambiar nada todavía)
+function calcularImportacion(filas) {
+    var copia = JSON.parse(JSON.stringify(datos));
+    return importarFilasEn(copia, filas);
+}
+
+// Importa de verdad y guarda
+function importarCatalogo(filas, alTerminar) {
+    var resumen = importarFilasEn(datos, filas);
+    guardarDatos();
+    terminar(alTerminar, resumen);
+}
+
+
+/* ---------- Tamaño de letra (de este aparato) ----------
+   "normal", "grande" o "muy-grande"                              */
+
+function obtenerTamanoLetra() {
+    if (!datos.ajustes.tamanoLetra) {
+        return 'normal';
+    }
+    return datos.ajustes.tamanoLetra;
+}
+
+function cambiarTamanoLetra(tamano) {
+    datos.ajustes.tamanoLetra = tamano;
+    guardarDatos();
 }
 
 
@@ -372,30 +616,34 @@ function comprobarCodigo(codigo) {
     return codigo === datos.ajustes.codigoEncargado;
 }
 
-function cambiarCodigoEncargado(codigoNuevo) {
+function cambiarCodigoEncargado(codigoNuevo, alTerminar) {
     datos.ajustes.codigoEncargado = codigoNuevo;
     guardarDatos();
+    terminar(alTerminar);
 }
 
 
 /* ---------- Códigos de color (cada familia tiene los suyos) ---------- */
 
-function ponerCodigoColor(idFamilia, codigo, nombreColor) {
-    var familia = buscarFamilia(idFamilia);
-    familia.codigosColor[codigo] = nombreColor;
+function ponerCodigoColor(idFamilia, codigo, nombreColor, alTerminar) {
+    buscarFamilia(idFamilia).codigosColor[codigo] = nombreColor;
     guardarDatos();
+    terminar(alTerminar);
 }
 
-function quitarCodigoColor(idFamilia, codigo) {
-    var familia = buscarFamilia(idFamilia);
-    delete familia.codigosColor[codigo];
+function quitarCodigoColor(idFamilia, codigo, alTerminar) {
+    delete buscarFamilia(idFamilia).codigosColor[codigo];
     guardarDatos();
+    terminar(alTerminar);
 }
 
 // Lista ordenada: [ { codigo: '501', nombre: 'Rojo' }, ... ]
 function obtenerCodigosColor(idFamilia) {
     var familia = buscarFamilia(idFamilia);
     var lista = [];
+    if (familia === null) {
+        return lista;
+    }
     for (var codigo in familia.codigosColor) {
         lista.push({ codigo: codigo, nombre: familia.codigosColor[codigo] });
     }
@@ -410,7 +658,7 @@ function obtenerCodigosColor(idFamilia) {
 function traducirColor(idFamilia, color) {
     var familia = buscarFamilia(idFamilia);
     var codigo = color.trim();
-    if (codigo !== '' && familia.codigosColor[codigo]) {
+    if (familia !== null && codigo !== '' && familia.codigosColor[codigo]) {
         return familia.codigosColor[codigo];
     }
     return null;
