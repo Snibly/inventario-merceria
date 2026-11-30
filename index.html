@@ -118,6 +118,7 @@
             </form>
 
             <div class="acciones-pantalla solo-encargado">
+                <button type="button" id="botonDuplicarProducto" class="boton">Duplicar tipo</button>
                 <button type="button" id="botonRenombrarProducto" class="boton">Cambiar nombre</button>
                 <button type="button" id="botonBorrarProducto" class="boton boton-peligro">Borrar tipo</button>
             </div>
@@ -143,11 +144,52 @@
             <div class="acciones-pantalla solo-encargado">
                 <button type="button" id="botonModoEdicion" class="boton">Quitar colores</button>
                 <button type="button" id="botonRenombrarMedida" class="boton">Cambiar nombre de la medida</button>
+                <button type="button" id="botonDuplicarDesdeColores" class="boton">Duplicar tipo</button>
             </div>
         </section>
 
         <!-- ===== PANTALLA 5: HERRAMIENTAS (solo encargado) ===== -->
         <section id="pantallaHerramientas" class="pantalla">
+
+            <div class="bloque-herramienta">
+                <h3>Seguimiento del inventario</h3>
+                <div class="fila-botones">
+                    <button type="button" id="botonAbrirPanel" class="boton boton-principal boton-grande">Panel de progreso</button>
+                    <button type="button" id="botonAbrirDiferencias" class="boton boton-principal boton-grande">Revisar diferencias</button>
+                </div>
+            </div>
+
+            <div class="bloque-herramienta">
+                <h3>Tamaño de letra</h3>
+                <p class="ayuda">Solo cambia en este aparato.</p>
+                <div class="fila-botones">
+                    <button type="button" class="boton boton-tamano" data-tamano="normal">Normal</button>
+                    <button type="button" class="boton boton-tamano tamano-ejemplo-grande" data-tamano="grande">Grande</button>
+                    <button type="button" class="boton boton-tamano tamano-ejemplo-muy-grande" data-tamano="muy-grande">Muy grande</button>
+                </div>
+            </div>
+
+            <div class="bloque-herramienta">
+                <h3>Importar catálogo desde Excel</h3>
+                <p class="ayuda">
+                    1. Descarga la plantilla y ábrela con Excel. Si ya tienes artículos, la plantilla
+                    los lleva dentro para que solo añadas lo nuevo.<br>
+                    2. Rellena una fila por cada medida y color: Familia, Tipo, Medida, Color y,
+                    si el color es un código (701), su nombre (Negro).<br>
+                    3. Guarda en Excel con "Archivo &gt; Guardar como" y el tipo
+                    <strong>"CSV UTF-8"</strong> o <strong>"CSV (delimitado por comas)"</strong>.<br>
+                    4. Pulsa "Elegir archivo" y revisa el resumen antes de importar.<br>
+                    No se borra nada: lo que ya existe no se repite.
+                </p>
+                <div class="fila-botones">
+                    <button type="button" id="botonPlantillaCatalogo" class="boton">Descargar plantilla</button>
+                    <label class="boton boton-principal">
+                        Elegir archivo para importar
+                        <input type="file" id="campoArchivoCatalogo" accept=".csv,text/csv" class="oculto">
+                    </label>
+                </div>
+                <div id="resumenImportar" class="resumen-importar"></div>
+            </div>
 
             <div class="bloque-herramienta">
                 <h3>Plantillas para contar a mano</h3>
@@ -184,9 +226,10 @@
             <div class="bloque-herramienta">
                 <h3>Copia de seguridad</h3>
                 <p class="ayuda">
-                    Los datos solo están en esta tablet. Descarga una copia de vez en cuando
+                    Los datos solo están en este aparato. Descarga una copia de vez en cuando
                     por si se borra el navegador. Se hace sola al completar un inventario,
                     y te avisaremos si pasa más de una semana sin hacer ninguna.
+                    Para pasar los datos a otro aparato: descarga la copia aquí y restáurala allí.
                 </p>
                 <p id="textoUltimaCopia" class="ayuda"></p>
                 <div class="fila-botones">
@@ -208,6 +251,23 @@
                 <h3>Borrar todo</h3>
                 <button type="button" id="botonBorrarTodo" class="boton boton-peligro">Borrar todos los datos</button>
             </div>
+        </section>
+
+        <!-- ===== PANTALLA 6: PANEL DE PROGRESO (solo encargado) ===== -->
+        <section id="pantallaPanel" class="pantalla">
+            <p class="ayuda">Cuánto falta por contar en cada familia y tipo. Toca un tipo para ir a él.</p>
+            <div id="contenidoPanel"></div>
+        </section>
+
+        <!-- ===== PANTALLA 7: REVISAR DIFERENCIAS (solo encargado) ===== -->
+        <section id="pantallaDiferencias" class="pantalla">
+            <div class="bloque-herramienta">
+                <label>
+                    Mostrar artículos con una diferencia de al menos (unidades)
+                    <input type="number" id="campoDiferenciaMinima" value="5" min="1">
+                </label>
+            </div>
+            <div id="contenidoDiferencias"></div>
         </section>
 
     </main>
@@ -245,6 +305,20 @@
         </div>
     </div>
 
+    <!-- ===== VENTANA DE UN ARTÍCULO: NOTA Y RECONTAR ===== -->
+    <div id="ventanaArticulo" class="capa-oscura">
+        <div class="ventana ventana-aviso">
+            <div id="articuloTitulo" class="teclado-titulo"></div>
+            <label class="etiqueta-nota">
+                Nota
+                <textarea id="campoNota" rows="3" maxlength="255" placeholder="Ej.: hay más en el almacén"></textarea>
+            </label>
+            <button type="button" id="botonGuardarNota" class="boton boton-aceptar">Guardar nota</button>
+            <button type="button" id="botonMarcarArticulo" class="boton solo-encargado"></button>
+            <button type="button" id="botonCerrarArticulo" class="boton">Cerrar</button>
+        </div>
+    </div>
+
     <!-- ===== VENTANA DE AVISO GRANDE (medida terminada, etc.) ===== -->
     <div id="ventanaAviso" class="capa-oscura">
         <div class="ventana ventana-aviso">
@@ -263,6 +337,8 @@
     <script src="js/colores.js"></script>
     <script src="js/plantillas.js"></script>
     <script src="js/ayudas.js"></script>
+    <script src="js/revision.js"></script>
+    <script src="js/importar.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>

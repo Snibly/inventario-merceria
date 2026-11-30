@@ -8,7 +8,7 @@
    tablet descargue los archivos nuevos.
    ============================================================ */
 
-var VERSION = 'inventario-v7';
+var VERSION = 'inventario-v9';
 
 var ARCHIVOS = [
     './',
@@ -19,6 +19,8 @@ var ARCHIVOS = [
     './js/datos.js',
     './js/colores.js',
     './js/ayudas.js',
+    './js/revision.js',
+    './js/importar.js',
     './js/plantillas.js',
     './js/app.js',
     './iconos/icono-192.png',

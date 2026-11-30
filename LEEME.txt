@@ -8,7 +8,10 @@ INVENTARIO MERCERÍA - INSTRUCCIONES
   js/datos.js       Guardar y leer los datos en la tablet
   js/plantillas.js  Imprimir hojas, exportar a Excel, copias de seguridad
   js/colores.js     Lista de nombres de color y su muestra (añade los que falten)
-  js/ayudas.js      Teclado numérico, deshacer, avisos y pantalla encendida
+  js/ayudas.js      Teclado numérico, deshacer, avisos, nota de un artículo,
+                    vibración y pantalla encendida
+  js/revision.js    Panel de progreso y revisión de diferencias (encargado)
+  js/importar.js    Importar el catálogo desde Excel (CSV)
   js/app.js         Qué hace cada pantalla y cada botón
   js/jquery.min.js  Librería jQuery (no hace falta tocarla)
   manifest.json     Nombre e icono de la app al instalarla
@@ -111,3 +114,96 @@ INVENTARIO MERCERÍA - INSTRUCCIONES
   - El botón "atrás" de la propia tablet también vuelve a la pantalla anterior
     y cierra el teclado o los avisos si están abiertos. En la pantalla de
     inicio no hace nada, para que la app no se cierre sin querer.
+
+
+10. HERRAMIENTAS DEL ENCARGADO
+------------------------------
+  PANEL DE PROGRESO (Encargado > Herramientas > Panel de progreso)
+    - Porcentaje total contado y, por cada familia, cuánto falta de cada tipo.
+    - Tocando un tipo se va directamente a él.
+
+  REVISAR DIFERENCIAS (Encargado > Herramientas > Revisar diferencias)
+    - Lista los artículos que han cambiado mucho respecto al inventario anterior
+      (por defecto 5 unidades o más; el número se puede cambiar).
+    - Botón "Recontar": marca el artículo. Sale en naranja con "Volver a contar",
+      y las tarjetas avisan "⚠ N por recontar".
+    - Cuando se vuelve a contar ese artículo, la marca se quita sola.
+    - Solo hay diferencias a partir del segundo inventario (hace falta un "anterior").
+    - También se puede marcar cualquier artículo desde su botón "Nota" (en modo encargado).
+
+  NOTAS
+    - Cada color tiene un botón "Nota" para apuntar cosas como "hay más en el almacén".
+    - La nota se ve debajo del nombre al contar, en las hojas impresas (columna
+      Notas) y en el Excel del recuento.
+    - Para quitarla, se borra el texto y se guarda.
+
+  DUPLICAR TIPO (dentro de un tipo, en modo encargado)
+    - Crea otro tipo en la misma familia con las mismas medidas y colores
+      (sin cantidades ni notas). Ej.: preparas "Normales", lo duplicas como
+      "Invisibles" y solo ajustas lo que cambie.
+
+  VIBRACIÓN
+    - Al pulsar + o − (o aceptar en el teclado) la tablet vibra un momento,
+      para notar que el toque ha contado sin mirar la pantalla.
+    - Para cambiar la duración: js/ayudas.js > MILISEGUNDOS_VIBRACION
+      (0 = sin vibración).
+
+
+11. DEJAR LA TABLET FIJA EN LA APP (recomendado para ella)
+----------------------------------------------------------
+  Android tiene una opción para que la tablet no salga de la app sin querer:
+
+  a) Activarla (una vez): Ajustes > Seguridad (o "Seguridad y privacidad")
+     > Más ajustes de seguridad > "Fijar aplicaciones" / "Fijar pantalla".
+     Actívala. Puedes marcar que pida el PIN para salir.
+  b) Fijar la app: abre la app Inventario, pulsa el botón de "apps recientes"
+     (el cuadrado o las tres rayas de abajo), toca el icono de la app arriba
+     de su ventana y elige "Fijar".
+  c) Para salir: mantén pulsados a la vez "Atrás" y "Recientes" (o desliza
+     hacia arriba y mantén, según el modelo).
+
+  Los nombres exactos cambian un poco según la marca de la tablet.
+
+
+12. ACTUALIZAR EN GITHUB ESTA VERSIÓN
+-------------------------------------
+  Sube a GitHub (Add file > Upload files) todos estos archivos:
+    index.html, css/estilos.css, js/app.js, js/datos.js,
+    js/importar.js (nuevo), sin-conexion.js, LEEME.txt
+  (si no subiste la versión anterior, sube también js/ayudas.js,
+   js/plantillas.js y js/revision.js)
+  La versión en sin-conexion.js ya está subida a inventario-v9.
+  Los datos que ya tengáis en la tablet se conservan.
+
+
+13. IMPORTAR EL CATÁLOGO DESDE EXCEL
+------------------------------------
+  Encargado > Herramientas > Importar catálogo desde Excel
+
+  a) "Descargar plantilla": baja un archivo .csv que se abre con Excel.
+     Si ya tienes artículos en la app, la plantilla los trae dentro, para
+     que solo tengas que añadir filas nuevas debajo.
+  b) Una fila por cada medida + color, con estas columnas:
+        Familia | Tipo | Medida | Color | Nombre del color
+     - Familia y Tipo son obligatorios.
+     - Medida y Color pueden ir vacíos (por ejemplo, un botón sin medidas).
+     - "Nombre del color" solo si el color es un código: Color 701 y
+       Nombre del color Negro => se guarda que 701 = Negro en esa familia.
+     - Si algún código empieza por 0 (por ejemplo 0701), pon esa columna
+       en formato "Texto" en Excel para que no se coma el cero.
+  c) Guarda en Excel: Archivo > Guardar como > tipo "CSV UTF-8" o
+     "CSV (delimitado por comas)". Los dos funcionan, con tildes y ñ.
+  d) "Elegir archivo para importar": la app enseña un resumen (cuántas
+     familias, tipos, artículos y códigos nuevos) y las filas con errores
+     (por ejemplo "Fila 9: falta la familia"). No cambia nada hasta que
+     pulsas "Importar".
+  e) Lo que ya existe no se repite (da igual mayúsculas o tildes) y no se
+     borra nada. Puedes importar el mismo archivo varias veces sin peligro.
+
+
+14. TAMAÑO DE LETRA
+-------------------
+  Encargado > Herramientas > Tamaño de letra: Normal, Grande o Muy grande.
+  Agranda toda la app (letras y botones) solo en ese aparato.
+  Las hojas impresas salen siempre al tamaño normal.
+  Para ajustar cuánto agranda cada opción: css/estilos.css > "zoom".
