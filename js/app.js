@@ -484,17 +484,19 @@ function htmlMuestraColor(nombreColor) {
 }
 
 function htmlFilaArticulo(articulo) {
-    // Si el color es un código (701...) y la familia sabe qué color es,
-    // se muestra el nombre en grande y el código debajo
-    var nombreTraducido = traducirColor(idFamiliaActual, articulo.color);
-    var nombreColor = articulo.color;
-    var referencia = '';
-    if (nombreTraducido !== null) {
-        nombreColor = nombreTraducido;
-        referencia = 'Ref. ' + articulo.color;
+    // Lo que se ve en grande es lo que hay apuntado en "color" (normalmente
+    // la referencia: 701). Si la familia sabe qué color es esa referencia,
+    // el nombre del color (Negro) sale debajo como aclaración.
+    var textoPrincipal = articulo.color;
+    var aclaracionColor = traducirColor(idFamiliaActual, articulo.color);
+    if (textoPrincipal === '') {
+        textoPrincipal = '—';
     }
-    if (nombreColor === '') {
-        nombreColor = '—';
+
+    // El circulito usa el nombre del color si lo hay; si no, lo apuntado
+    var nombreParaMuestra = articulo.color;
+    if (aclaracionColor !== null) {
+        nombreParaMuestra = aclaracionColor;
     }
 
     var valorCampo = '?';
@@ -510,10 +512,11 @@ function htmlFilaArticulo(articulo) {
 
     var html = '';
     html += '<div class="fila-articulo ' + claseEstado + '" data-id="' + articulo.id + '">';
-    html += htmlMuestraColor(nombreColor);
-    html += '<span class="nombre-color">' + escaparHtml(nombreColor);
-    if (referencia !== '') {
-        html += '<small class="referencia">' + escaparHtml(referencia) + '</small>';
+    html += htmlMuestraColor(nombreParaMuestra);
+    html += '<span class="nombre-color">';
+    html += '<span class="nombre-principal">' + escaparHtml(textoPrincipal) + '</span>';
+    if (aclaracionColor !== null) {
+        html += '<small class="aclaracion-color">' + escaparHtml(aclaracionColor) + '</small>';
     }
     if (articulo.cantidadAnterior !== null) {
         html += '<small class="anterior">Anterior: ' + articulo.cantidadAnterior + '</small>';
@@ -815,6 +818,15 @@ function preguntarDuplicarProducto() {
     }
 }
 
+// Avisa de los nombres que no se han creado porque ya existían
+function avisarRepetidos(repetidos) {
+    if (repetidos.length === 1) {
+        alert('"' + repetidos[0] + '" ya existía, no se ha repetido.');
+    } else if (repetidos.length > 1) {
+        alert('Estos ya existían y no se han repetido: ' + repetidos.join(', ') + '.');
+    }
+}
+
 function pedirNombre(mensaje, valorInicial) {
     var nombre = prompt(mensaje, valorInicial);
     if (nombre === null) {
@@ -854,15 +866,17 @@ function prepararEventos() {
         mostrarFamilia($(this).data('id'));
     });
 
+    // Se pueden crear varias familias de golpe separándolas por comas
     $('#formularioNuevaFamilia').on('submit', function (evento) {
         evento.preventDefault();
-        var nombre = $('#campoNombreFamilia').val().trim();
-        if (nombre === '') {
+        var nombres = separarPorComas($('#campoNombreFamilia').val());
+        if (nombres.length === 0) {
             return;
         }
-        crearFamilia(nombre, function () {
+        crearFamilias(nombres, function (resultado) {
             $('#campoNombreFamilia').val('');
             pintarFamilias();
+            avisarRepetidos(resultado.repetidos);
         });
     });
 
@@ -915,16 +929,23 @@ function prepararEventos() {
         mostrarProducto($(this).data('id'));
     });
 
+    // Se pueden crear varios tipos de golpe separándolos por comas
     $('#formularioNuevoProducto').on('submit', function (evento) {
         evento.preventDefault();
-        var nombre = $('#campoNombreProducto').val().trim();
-        if (nombre === '') {
+        var nombres = separarPorComas($('#campoNombreProducto').val());
+        if (nombres.length === 0) {
             return;
         }
-        crearProducto(idFamiliaActual, nombre, function (respuesta) {
+        crearProductos(idFamiliaActual, nombres, function (resultado) {
             $('#campoNombreProducto').val('');
-            // Vamos directos al producto para darle medidas y colores
-            mostrarProducto(respuesta.id);
+            avisarRepetidos(resultado.repetidos);
+            if (nombres.length === 1 && resultado.creados.length === 1) {
+                // Si es uno solo, vamos directos a él para darle medidas y colores
+                mostrarProducto(resultado.creados[0]);
+            } else {
+                // Si son varios, nos quedamos viendo la lista de tipos
+                pintarProductos();
+            }
         });
     });
 

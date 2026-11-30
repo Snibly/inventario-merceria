@@ -124,11 +124,32 @@ function buscarFamilia(id) {
     return buscarPorId(datos.familias, id);
 }
 
-function crearFamilia(nombre, alTerminar) {
-    var familia = { id: nuevoId(), nombre: nombre, codigosColor: {} };
-    datos.familias.push(familia);
+// Busca en una lista un elemento por su nombre (sin mirar mayúsculas ni tildes)
+function existeNombre(lista, nombre) {
+    for (var i = 0; i < lista.length; i++) {
+        if (compararTextos(lista[i].nombre, nombre) === 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Crea una familia por cada nombre de la lista (["Cremalleras", "Bies"]).
+// Las que ya existen no se repiten.
+// alTerminar(resultado): resultado.creados = ids nuevos, resultado.repetidos = nombres que ya estaban
+function crearFamilias(listaNombres, alTerminar) {
+    var resultado = { creados: [], repetidos: [] };
+    for (var i = 0; i < listaNombres.length; i++) {
+        if (existeNombre(datos.familias, listaNombres[i])) {
+            resultado.repetidos.push(listaNombres[i]);
+        } else {
+            var familia = { id: nuevoId(), nombre: listaNombres[i], codigosColor: {} };
+            datos.familias.push(familia);
+            resultado.creados.push(familia.id);
+        }
+    }
     guardarDatos();
-    terminar(alTerminar, { id: familia.id });
+    terminar(alTerminar, resultado);
 }
 
 function renombrarFamilia(id, nombreNuevo, alTerminar) {
@@ -166,12 +187,24 @@ function obtenerProductosDeFamilia(idFamilia) {
     });
 }
 
-// alTerminar(respuesta): respuesta.id es el id del producto nuevo
-function crearProducto(idFamilia, nombre, alTerminar) {
-    var producto = { id: nuevoId(), idFamilia: idFamilia, nombre: nombre };
-    datos.productos.push(producto);
+// Crea un tipo por cada nombre de la lista (["Normales", "Invisibles"]) en esa familia.
+// Los que ya existen en la familia no se repiten.
+// alTerminar(resultado): resultado.creados = ids nuevos, resultado.repetidos = nombres que ya estaban
+function crearProductos(idFamilia, listaNombres, alTerminar) {
+    var resultado = { creados: [], repetidos: [] };
+    var tiposDeLaFamilia = obtenerProductosDeFamilia(idFamilia);
+    for (var i = 0; i < listaNombres.length; i++) {
+        if (existeNombre(tiposDeLaFamilia, listaNombres[i])) {
+            resultado.repetidos.push(listaNombres[i]);
+        } else {
+            var producto = { id: nuevoId(), idFamilia: idFamilia, nombre: listaNombres[i] };
+            datos.productos.push(producto);
+            tiposDeLaFamilia.push(producto);
+            resultado.creados.push(producto.id);
+        }
+    }
     guardarDatos();
-    terminar(alTerminar, { id: producto.id });
+    terminar(alTerminar, resultado);
 }
 
 function renombrarProducto(id, nombreNuevo, alTerminar) {
